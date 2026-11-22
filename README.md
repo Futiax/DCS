@@ -32,7 +32,8 @@ entre services sans adresse publique stable.
   du compte (sa *boule*), ou par son serveur de compte s'il en a un.
 
 La spécification est dans [MANIFEST.md](MANIFEST.md) : elle indique quoi et
-pourquoi, et définit le vocabulaire.
+pourquoi, et définit le vocabulaire. Elle **se lit seule** : la théorie reprise
+de DMS y est écrite en entier, non citée par renvoi.
 
 ## État du projet
 
@@ -51,10 +52,11 @@ part qui ne dépend pas de la messagerie.
 | Profils `sym`, `sym-groupe` | IV.7.c, IV.7.e | **spécifiés en partie** : le schéma de `sym-groupe` reste à arrêter (points ouverts 1 et 2) |
 | Interface du développeur | V | esquissée ; le contrat exact relèvera d'un document distinct |
 
-Les décisions non tranchées sont réunies dans les *points ouverts* du
-manifeste et commentées dans [docs/remarques.md](docs/remarques.md). Trois
-d'entre elles conditionnent le reste : la forme de l'interface (bibliothèque
-ou démon local), le défaut de ℓ, et la licence.
+Douze décisions non tranchées sont réunies dans les *points ouverts* du
+manifeste et commentées dans [docs/remarques.md](docs/remarques.md). Quatre
+conditionnent le reste : la forme de l'interface (bibliothèque ou démon
+local), le défaut de ℓ, le sort d'une application légère face au coût d'un
+nœud complet, et la licence.
 
 Rien de tout ceci n'a été audité par un tiers. DCS ne doit pas être utilisé
 pour des échanges sensibles.

@@ -8,9 +8,14 @@
 | Documents liés | [../MANIFEST.md](../MANIFEST.md), [remarques.md](remarques.md) |
 
 DMS est une messagerie décentralisée dont la spécification est achevée. DCS en
-extrait la part qui ne dépend pas de la messagerie. Ce document sert à deux
-choses : éviter de réécrire dans le manifeste de DCS ce qui est déjà écrit
-dans celui de DMS, et préparer le portage.
+extrait la part qui ne dépend pas de la messagerie.
+
+Le manifeste de DCS se lit seul : la théorie commune y est **écrite en entier**,
+non citée par renvoi. Ce document sert donc à deux autres choses : situer
+chaque mécanisme de DCS par rapport à son équivalent dans DMS, et préparer le
+portage. Son corollaire est une dette : tant que le portage n'a pas eu lieu,
+les deux manifestes décrivent les mêmes mécanismes, et une correction doit être
+reportée dans les deux.
 
 ## 1. Mécanisme par mécanisme
 

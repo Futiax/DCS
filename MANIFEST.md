@@ -182,9 +182,87 @@ flowchart LR
 
 ### 3. Ordres de grandeur
 
-Les estimations détaillées — table de routage, lookups, conservation des boîtes, tunnels, relève, latence, coût d'une attaque Sybil — sont celles du manifeste de DMS, section I.3, et ne sont pas reproduites ici : elles ne dépendent pas de l'usage applicatif. Elles restent à confirmer par simulation.
+Les estimations suivantes sont des ordres de grandeur **par nœud**, pour un réseau stable dont les nœuds sont répartis uniformément. Elles doivent être confirmées par simulation. N est exprimé en octets (1 Ko = 1 000 octets).
 
-Deux grandeurs changent de statut dans DCS, parce qu'elles dépendent de choix de l'application.
+**Valeurs d'exemple.**
+
+- Réseau : n = 10⁶ nœuds, k = 20, α = 3, β = 20, q = 4, TTL = 7 jours, aller-retour entre deux nœuds RTT = 100 ms.
+- Sécurité (IV.9) : ℓ = 3 ; paquets de L = 2 Ko ; W ≈ 0,5 s par essai sur un mobile d'entrée de gamme et z = 7, soit ≈ 1 min pour créer un compte (à mesurer) ; attaquant g ≈ 100 fois plus rapide qu'un mobile d'entrée de gamme, par GPU (à mesurer) ; tous les appareils relaient.
+- Comptes : a = 2 appareils par compte. Un envoi entre deux comptes produit donc c = 3 copies (IV.7).
+- Tailles : fiche s_f ≈ 0,5 Ko pour deux appareils (III.1) ; contact de table s_t ≈ 120 octets (w, IP, port, P₀, H(R₁), soit les éléments nécessaires à la vérification de la preuve de travail) ; contact compact s_c ≈ 50 octets (identifiant, IP, port) ; empreinte de paquet de 32 octets ; lot de pré-clés d'un appareil chez un gardien ≈ 28 Ko (IV.7.g).
+
+**Deux profils de charge.** DCS ne suppose pas l'usage : les coûts sont donnés pour deux applications opposées.
+
+| Profil de charge | Appareils | Canal | Trafic utile |
+| --- | --- | --- | --- |
+| Messagerie (le cas de DMS) | a = 2 | `asym`, ℓ = 3 | 600 envois et 600 réceptions par jour et par compte |
+| Objet connecté | a = 1 | `sym`, ℓ = 0 | 24 envois d'un paquet par jour |
+
+**Synthèse** (profil messagerie). Les symboles h, ρ et φ sont définis aux points a) à f).
+
+| Poste | T (temps) | S (mémoire) | N (réseau) |
+| --- | --- | --- | --- |
+| Table de routage | — | k·log₂ n contacts : 50 Ko | ≈ log₂ n lookups par heure : 25 Mo par jour |
+| Lookup | h ≈ ln n / ln k sauts : 0,5 s | — | q·α·h·k contacts : 55 Ko |
+| Envoi d'une copie | (ℓ + 1) sauts : ≈ 0,2 s | fiches des correspondants en cache | (ℓ + 1)·L : 8 Ko |
+| Envoi d'une charge utile | celui d'une copie (les copies partent en parallèle) | une session par appareil correspondant | c copies : 24 Ko avec a = 2 |
+| Tunnels | — | — | ≈ 14 Ko par tunnel : 2 Mo par jour et par tunnel maintenu ouvert |
+| Relais | — | — | 0,13 à 0,25 Ko/s (0,3 à 0,7 Go par mois) |
+| Conservation des boîtes | — | 0 à 64 Mo, borné par les quotas ; ≈ 1,1 Mo de pré-clés en sus | dépôt dans une boule : β·L = 40 Ko |
+| Relève (retour en ligne) | T_lookup | — | lookup, inventaires et paquets : quelques Mo par jour d'absence |
+
+Un compte doté d'un seul appareil coûte au réseau ≈ 32 Mo par jour : 25 Mo pour la table de routage, 4,8 Mo pour ses 600 envois, 2 Mo pour un tunnel. Avec deux appareils, chaque appareil en ligne entretient sa table (25 Mo par jour chacun) et chaque envoi produit trois copies (≈ 14 Mo par jour), soit ≈ 68 Mo par jour pour le compte.
+
+**a) Table de routage et lookups.** Environ log₂ n buckets sont non vides, de k contacts chacun. Un contact de table porte les éléments nécessaires à la vérification de la preuve de travail de son adresse (IV.2). Un lookup ne fait circuler que des contacts compacts, vérifiés seulement lorsque le nœud répond (IV.3). À chaque saut, un lookup divise la distance à la cible par environ k : il requiert h sauts, et chaque requête renvoie jusqu'à k contacts compacts.
+
+```math
+S_{\text{table}} \approx k \log_2 n \cdot s_t, \qquad h \approx \frac{\ln n}{\ln k}, \qquad T_{\text{lookup}} \approx h \cdot \mathrm{RTT}, \qquad N_{\text{lookup}} \approx q\,\alpha\,h\,k \cdot s_c
+```
+
+| k | S_table | h | T_lookup |
+| --- | --- | --- | --- |
+| 8 | 19 Ko | 6,6 | 0,7 s |
+| 20 | 48 Ko | 4,6 | 0,5 s |
+| 100 | 240 Ko | 3,0 | 0,3 s |
+
+Ce tableau illustre l'échange entre mémoire et temps de I.2 : multiplier k par 5 multiplie la taille de la table par 5 et retire environ un tiers des sauts. Le rafraîchissement des log₂ n ≈ 20 buckets une fois par heure représente 20 lookups de 55 Ko, soit ≈ 25 Mo par jour : **c'est le premier poste de trafic, et il ne dépend pas de l'usage que l'application fait de DCS.** Un expéditeur conserve en cache la fiche de ses correspondants : il n'effectue un nouveau lookup qu'au premier envoi ou après un échec.
+
+**b) Estimation de n** (II.1). L'erreur relative vaut environ 1/√(nombre de nœuds découverts), comme pour tout comptage : 100 nœuds pour ±10 %, 400 nœuds pour ±5 %. Comme 2ε_β + 1 ≈ β·2^m/n (I.1), ε_β hérite de la même erreur.
+
+**c) Conservation des boîtes.** Une boule compte β nœuds et il existe une boîte par compte : un nœud appartient donc en moyenne à β boules et conserve β boîtes. Si une boîte reçoit ρ_boîte paquets par seconde et qu'un paquet y séjourne T_garde :
+
+```math
+S_{\text{boîte}} \approx \rho_{\text{boîte}} \cdot T_{\text{garde}} \cdot L \quad \text{(chez chaque gardien)}, \qquad S_{\text{nœud}} \approx \beta \cdot S_{\text{boîte}}
+```
+
+- En l'absence de plafond, un compte de deux appareils, tous deux absents 7 jours, recevrait 1 200 copies par jour, soit 17 Mo chez chacun de ses gardiens.
+- Les quotas de IV.4 bornent ce stock : une boîte conserve au plus 1 000 paquets par appareil du compte, compté au plus 4 (IV.9), soit 4 Mo pour deux appareils et 8 Mo au plus ; un nœud conserve au plus 64 Mo toutes boîtes confondues et, au-delà, évince d'abord dans la boîte la plus volumineuse. Une boîte est donc pleine en moins de 2 jours au rythme de 600 copies par jour et par appareil. Au-delà, les dépôts sont refusés et l'envoi échoue chez l'expéditeur.
+- Un dépôt dans une boule coûte β copies du paquet, soit 40 Ko, auxquels s'ajoute un lookup de la boule (55 Ko) au premier dépôt ou après un échec. L'envoi à un appareil hors ligne d'un compte sans serveur coûte donc à l'expéditeur ≈ 24 Mo par jour au lieu de 4,8 Mo.
+
+**d) Tunnels et relais.** Chaque paquet d'un canal tunnelé traverse ℓ relais (IV.5). Un tunnel s'ouvre par un échange de clés hybride X25519 + ML-KEM-768 d'environ 2,3 Ko par saut, construit de proche en proche, chaque extension traversant les sauts déjà construits : ≈ 14 Ko par tunnel avec ℓ = 3, soit ≈ 2 Mo par jour pour un tunnel renouvelé toutes les 10 minutes. Un appareil maintient un tunnel pour son compte et un tunnel par correspondant actif (IV.5). Avec n_e comptes émetteurs, n_r nœuds relais et σ paquets émis par compte et par seconde :
+
+```math
+\rho_{\text{relais}} \approx \ell \cdot \sigma \cdot \frac{n_e}{n_r}
+```
+
+**e) Relève.** À son retour en ligne, un appareil effectue un lookup de sa boule et interroge ses G gardiens : les β nœuds de la boule et, le cas échéant, les serveurs de son compte. Chaque gardien transmet la liste des empreintes des φ paquets qu'il conserve pour le compte, puis chaque paquet est téléchargé une seule fois (IV.4) :
+
+```math
+N_{\text{relève}} \approx N_{\text{lookup}} + G \cdot \varphi \cdot 32 + \varphi \cdot L
+```
+
+**f) Latence d'un envoi.** Au premier envoi vers un correspondant, T ≈ T_lookup + (ℓ + 1)·RTT ≈ 0,9 s. Ensuite, la fiche étant en cache et le tunnel ouvert, T ≈ (ℓ + 1)·RTT ≈ 0,2 s, ou RTT ≈ 0,1 s pour un canal direct (ℓ = 0). Si l'appareil visé ne répond pas, s'ajoute le délai d'attente de l'accusé avant le basculement vers le dépôt.
+
+**g) Résistance aux attaques Sybil.** Tous les coûts se ramènent à celui d'un compte honnête, acquitté une fois à la création (IV.2) : ≈ 1 min de mobile, ≈ 0,6 s de GPU avec g = 100. La position d'un compte n'étant connue qu'après le calcul de W, placer un nœud dans une boule donnée exige en moyenne n/β créations : 35 jours de mobile ou 8 h de GPU à n = 10⁶, 5 min de GPU à n = 10⁴. Capturer une boule entière, soit y placer β nœuds, coûte β fois plus.
+
+**h) Enseignements.**
+
+1. **L'entretien du réseau domine.** 25 Mo par jour de rafraîchissement de buckets, contre 4,8 Mo de trafic utile pour une messagerie active. Ce coût est le même pour toute application.
+2. **Une application légère paie le prix d'un nœud complet.** L'objet connecté du second profil émet 48 Ko par jour et entretient 25 Mo par jour de table de routage, soit 500 fois son trafic utile. C'est disproportionné, et cela pose la question d'un **nœud léger** — qui ne tiendrait pas de table complète et s'en remettrait au serveur de compte ou à un bootstrap pour résoudre les adresses. Ce point n'est pas tranché (points ouverts).
+3. **Le dépôt coûte cinq fois la remise** : β·L = 40 Ko contre (ℓ + 1)·L = 8 Ko. Une application dont les deux extrémités sont rarement en ligne en même temps doit être dimensionnée sur le dépôt.
+4. **ℓ est le levier le plus direct dont dispose l'application** : il multiplie par ℓ + 1 le trafic et la latence d'un envoi, sans rien apporter au réseau.
+
+Deux grandeurs changent enfin de statut par rapport à DMS, parce qu'elles dépendent de choix de l'application.
 
 | Grandeur | Dans DMS | Dans DCS |
 | --- | --- | --- |
@@ -312,11 +390,115 @@ La ligne « application mal configurée » est propre à DCS : rendre le profil 
 
 ### 2. Identités et clés
 
-Identique à DMS IV.2, sans modification : hiérarchie de clés (secret du compte sur l'appareil maître, clé d'appareil et clé d'identité par appareil, clé de rotation sur papier), adresse à preuve de travail, journal de rotation, rotation et son annonce, épinglage, expiration de la liste des appareils, vérification d'une fiche.
+**Hiérarchie de clés.** Le vol d'un appareil ne doit jamais entraîner la perte du compte.
+
+- *Appareil maître.* Le premier appareil du compte est le seul à conserver le secret s du compte. Le secret s détermine la clé d'identité P (Ed25519), dont l'unique usage est de signer la liste des appareils. Le retrait d'un appareil consiste à signer une liste qui ne le contient plus.
+- *Appareils.* Chaque appareil tire lui-même ses deux clés, qui ne le quittent jamais : sa **clé d'appareil** (Ed25519), pour le réseau, et sa **clé d'identité** (IK), pour les profils asymétriques (IV.7). Le maître inscrit les deux clés publiques dans la liste des appareils, signée par P et de validité limitée : cette inscription tient lieu de certificat de l'appareil. La clé d'appareil signe exclusivement l'adresse réseau de l'appareil, ses relèves et ses accusés (IV.4), ses dépôts de pré-clés, ses réponses de nœud (IV.5, IV.8) et, en profil `sym-groupe`, ses paquets (IV.7.e). L'appairage (V.1) ne transfère jamais s.
+- *Clé de rotation.* À la création, le compte tire une clé de rotation R₁, indépendante de s, et n'en publie que l'empreinte H(R₁). R₁ est conservée hors ligne, sous la forme de 24 mots, et sur aucun appareil en service.
+
+```mermaid
+flowchart TD
+  R["R₁ : 24 mots hors ligne<br/>(aucun appareil)"]
+  s["s : secret du compte<br/>(appareil maître seul)"]
+  P["P : clé d'identité"]
+  L["Liste des appareils<br/>signée par P, durée limitée"]
+  D1["Appareil 1 :<br/>clé d'appareil, IK"]
+  D2["Appareil 2 :<br/>clé d'appareil, IK"]
+  U1["Adresse (IP, port), relèves,<br/>accusés, dépôt de pré-clés"]
+  U2["Pré-clés, sessions,<br/>enveloppes scellées"]
+  s --> P
+  R -.->|"rotation : désigne le P suivant"| P
+  P -->|"signe"| L
+  L -->|"certifie"| D1
+  L -->|"certifie"| D2
+  D1 -->|"clé d'appareil"| U1
+  D1 -->|"IK"| U2
+```
+
+Un appareil volé ne livre que ses propres clés, que le maître révoque. Un maître volé livre s, mais non R₁ : la rotation permet de reprendre le compte.
+
+**Adresse et preuve de travail.** L'identifiant de nœud, qui est également l'adresse du compte, dépend du résultat d'une fonction W coûteuse en mémoire (Argon2id), sur m = 256 bits :
 
 ```math
 w = W(P_0 \,\|\, H(R_1)), \qquad \mathrm{id} = H(w), \qquad \text{valide si } H'(w) < 2^{m-z}
 ```
+
+```mermaid
+flowchart LR
+  P0["P₀"] --> C["P₀ ‖ H(R₁)"]
+  HR["H(R₁)"] --> C
+  C -->|"W (Argon2id), coûteux"| w["w"]
+  w -->|"H"| id["identifiant = adresse"]
+  w -->|"H'"| t{"H'(w) < 2^(m−z) ?"}
+  t -->|"non : nouvelles clés, nouvel essai"| P0
+  t -->|"oui"| ok["adresse valide"]
+```
+
+- P₀ est la première clé d'identité du compte. La condition H'(w) < 2^(m−z) signifie que H'(w) commence par z bits nuls.
+- **La position n'est connue qu'après le calcul de W** : chaque essai, pour obtenir une adresse valide comme pour viser une position, coûte un W complet. Un compte ne choisit donc pas sa place dans l'espace des clés, et c'est ce qui protège les boules (I.3.g).
+- Les paramètres d'Argon2id (mémoire, passes, parallélisme) sont fixés et versionnés : **leur modification définit un autre réseau**. La mémoire est la plus élevée que supporte un mobile d'entrée de gamme (64 Mo par exemple), afin de limiter l'avantage d'un GPU ; z est réglé pour que la création d'un compte dure environ une minute sur ce mobile.
+- L'adresse est auto-certifiante : quiconque la reçoit par un canal sûr peut vérifier toutes les clés qui lui sont présentées ensuite.
+
+**Journal de rotation.** Le journal lie l'adresse aux clés d'identité successives du compte. L'entrée 0 est (P₀, H(R₁)), liée à l'adresse par la preuve de travail. L'entrée i ≥ 1 est (Rᵢ, Pᵢ, H(Rᵢ₊₁)), signée par Rᵢ ; elle n'est valide que si H(Rᵢ) est l'engagement de l'entrée i − 1. La clé en vigueur est le P de la dernière entrée ; la fiche est toujours transmise avec le journal. L'entrée i porte la clé publique Rᵢ, jamais son secret.
+
+```mermaid
+flowchart LR
+  id["adresse"] -.-|"preuve de travail"| E0
+  E0["Entrée 0<br/>P₀, H(R₁)"] -->|"H(R₁) = engagement"| E1["Entrée 1<br/>R₁, P₁, H(R₂)<br/>signée par R₁"]
+  E1 -->|"H(R₂) = engagement"| E2["Entrée 2<br/>R₂, P₂, H(R₃)<br/>signée par R₂"]
+```
+
+**Rotation.** La rotation s'applique lorsque le maître est volé, perdu ou suspecté de compromission.
+
+- *Nouveau maître.* L'appareil sur lequel les 24 mots sont saisis devient le nouveau maître : un autre appareil du compte, ou un appareil neuf. Il tire lui-même son secret, d'où le nouveau P, ainsi que la clé de rotation suivante.
+- *Données requises.* La rotation ne requiert que la preuve d'identité et le journal, qui sont publics : l'ancien s, resté sur le maître perdu ou volé, n'est pas nécessaire. Un appareil neuf les demande à la boule du compte, qui conserve l'identité de chaque compte sans limite de durée (IV.4).
+- *Effet.* L'adresse ne change pas et la preuve de travail n'est pas recalculée. Tout ce que signait l'ancienne clé P est invalidé : le nouveau maître signe une nouvelle liste, limitée aux appareils légitimes.
+- *Usage unique.* Chaque Rᵢ ne sert qu'une fois ; la rotation révèle les 24 mots de la clé suivante et impose la destruction du support de Rᵢ.
+- *Absence de retour en arrière.* Un nœud refuse toute clé antérieure à la dernière rotation qu'il connaît : une entrée de rang connu n'est jamais remplacée, et un ancien Rᵢ retrouvé est sans effet.
+- *Limite.* Un attaquant qui détient le maître peut usurper le compte jusqu'à la rotation, mais ne peut pas l'empêcher : il ne détient pas R₁, et l'empreinte ne la révèle pas.
+
+**Annonce de la rotation.** En l'absence d'annonce, l'ancienne clé P suffirait à usurper le compte auprès de tout correspondant qui n'a pas eu connaissance de la rotation.
+
+- Le nouveau maître annonce la rotation sur chacun de ses canaux ouverts (IV.7), donc à chaque appareil de chaque correspondant ; l'annonce est conservée par un gardien pour les appareils hors ligne. Elle porte le journal complet, la nouvelle liste des appareils et, pour ceux qui la détenaient, une nouvelle clé de boîte (IV.4), l'ancienne étant connue du détenteur de l'ancien maître.
+- L'annonce se vérifie de manière autonome, par les signatures des Rᵢ révélés, quel que soit le canal qui la transporte. Elle est renvoyée jusqu'à l'accusé de réception de chaque destinataire.
+- Chaque appareil **épingle** le journal de ses correspondants (III.3). Il refuse ensuite toute fiche, toute pré-clé et toute charge utile de ce compte dont le journal est plus court ou divergent. Un journal plus long, reçu par l'annonce ou par une autre voie, met l'épingle à jour.
+- Lorsque l'épingle change, les appareils absents de la nouvelle liste deviennent *périmés* : aucune copie ne leur est plus envoyée, et leurs envois sont refusés (IV.7).
+- Un compte avec lequel aucun canal n'est ouvert ne reçoit pas d'annonce : il constate la rotation par la fiche que lui fournit la boule.
+- **Un canal `sym` ou `sym-groupe` n'est pas protégé par la rotation** : sa clé ne dépend pas de P. La rotation lui est annoncée comme aux autres, mais seul un renouvellement de clé hors bande écarte effectivement un détenteur (IV.7.c).
+
+**Alerte.** Chaque appareil du compte signale à l'application toute modification de la liste des appareils dont il a connaissance (ajout, retrait, changement de clé), et un appareil retiré apprend son retrait. Un attaquant qui détient le maître et ajoute ou retire un appareil est donc détecté. Un attaquant qui ne modifie rien lit sans être détecté les copies destinées au maître : la rotation doit être effectuée dès que le maître fait défaut, sans attendre d'indice.
+
+**Version et expiration.** La liste des appareils porte une date d'expiration signée, de l'ordre de 7 jours : une ancienne liste où figure un appareil révoqué ne peut pas être rejouée durablement. Sa version est le couple (numéro de la dernière rotation, date d'émission) ; une date trop éloignée dans le futur est refusée. Il en résulte que :
+
+- le maître doit renouveler la liste avant son expiration, donc revenir en ligne au moins une fois par durée de validité ;
+- une liste expirée ne certifie plus aucun appareil : les appareils du compte ne peuvent plus être joints ni relever. Si le maître ne revient pas, la rotation doit être effectuée ;
+- l'identité (adresse, journal) n'expire pas : les gardiens acceptent toujours les dépôts pour ce compte (IV.4), et le compte demeure récupérable par ses 24 mots sans limite de durée ;
+- tout appareil du compte republie sa propre adresse réseau lorsque son adresse IP change : cette adresse est signée par sa clé d'appareil, non par P.
+
+**Vérification d'une fiche.** Les contrôles peu coûteux sont effectués en premier : le format, l'égalité H(w) = identifiant, les z bits nuls en tête de H'(w), puis les signatures du journal, de la liste et des adresses. Une fausse fiche qui satisfait le test de H' ne coûte que ≈ 2^z hachages à son auteur : l'égalité W(P₀ ‖ H(R₁)) = w est donc vérifiée **en dernier**, une seule fois par adresse, puis mise en cache. Un nœud ne vérifie W que s'il en a l'usage : une place libre dans sa table de routage, après le test d'adresse (IV.3), ou un compte dont il conserve la boîte et qui relève ou reçoit un dépôt. Il applique un budget global de vérifications, sans décompte par adresse IP, qu'un attaquant contournerait par les sorties de tunnels ou une plage IPv6.
+
+**Table des clés.**
+
+| Clé | Emplacement | Rôle | Durée de vie |
+| --- | --- | --- | --- |
+| Secret du compte s et identité P (Ed25519) | Appareil maître | Signe la liste des appareils | Jusqu'à la rotation suivante |
+| Rotation Rᵢ | Hors ligne (24 mots) | Signe une rotation (journal) | Usage unique, puis destruction |
+| Clé d'appareil (Ed25519) | Chaque appareil ; partie publique dans la liste signée par P | Signe l'adresse de l'appareil, ses relèves, ses accusés, ses dépôts de pré-clés, ses réponses de nœud, ses paquets en `sym-groupe` | Tant que l'appareil figure dans la liste |
+| Clé d'identité IK (Curve25519) | Chaque appareil ; partie publique dans la liste signée par P | Profils asymétriques : premier échange, signature des pré-clés, enveloppe scellée (IV.7) | Tant que l'appareil figure dans la liste |
+| Pré-clés (X25519 et ML-KEM-1024) | Tirées par chaque appareil ; parties publiques chez les gardiens | Ouverture d'une session avec un appareil hors ligne (IV.7.g) | Usage unique, ou renouvellement hebdomadaire |
+| Session | Chaque paire d'appareils d'un canal asymétrique | Chiffrement de bout en bout (IV.7) | Renouvelée en continu |
+| Clé de canal symétrique | Fournie par l'application, sur chaque appareil participant | Profils `sym` et `sym-groupe` (IV.7) | Jusqu'au renouvellement hors bande : **DCS ne la fait pas tourner** |
+| Clé de boîte (Ed25519) | Partie publique dans la liste ; partie secrète chez les comptes autorisés et les appareils du compte | Autorise un dépôt ou une remise sans preuve de travail (IV.4) | Jusqu'à la révocation suivante ou à la rotation |
+| Tunnel (X25519 + ML-KEM-768) | Une clé par saut d'un tunnel (IV.5) | Chiffrement en couches | Quelques minutes |
+
+**Vol ou perte d'un appareil.**
+
+| Situation | Remède |
+| --- | --- |
+| Appareil secondaire volé, serveur de compte compris | Le maître signe une liste des appareils qui ne le contient plus ; l'expiration élimine les anciennes listes ; les correspondants cessent de lui écrire dès qu'ils ont connaissance de la nouvelle liste (IV.7). |
+| Maître volé ou perdu | Rotation au moyen des 24 mots depuis un autre appareil du compte, qui devient le maître. |
+| Maître volé ou perdu, seul appareil du compte | Rotation au moyen des 24 mots depuis un appareil neuf. L'adresse est conservée ; tout ce que l'application conservait sur l'appareil est perdu. Les anciens correspondants constatent la rotation par la fiche de la boule. |
+| Maître et 24 mots perdus | Le compte est perdu : un nouveau compte doit être créé. |
 
 Trois conséquences pour une application :
 
@@ -326,16 +508,32 @@ Trois conséquences pour une application :
 
 ### 3. Tables de routage
 
-Identique à DMS IV.3 : adresse vérifiée avant admission, ancienneté plafonnée à ≈ 7 jours avec remplacement tiré au hasard dans le cache, lookups sur q chemins disjoints (S/Kademlia), bootstrap personnel, estimation de n sur plusieurs cibles aléatoires. Ces mesures rendent les attaques Sybil coûteuses ; elles ne les rendent pas impossibles.
+La principale menace d'un réseau Kademlia est l'attaque Sybil : un attaquant crée de nombreux nœuds pour entourer une cible (attaque par éclipse) ou capturer une boule. Les mesures suivantes complètent les identifiants coûteux (IV.2).
+
+- **Adresse vérifiée.** Un nœud n'est admis dans une table qu'à l'adresse réseau depuis laquelle il émet. S'il en annonce une autre, celle-ci est d'abord testée : un nonce envoyé à cette adresse doit revenir signé par la clé de l'appareil. Une adresse inventée, ou celle d'une victime, n'entre donc pas dans les tables, et **DCS ne peut pas servir à saturer une adresse IP tierce**. Un test en échec ne pénalise pas l'entrée déjà présente pour ce nœud.
+- **Ancienneté plafonnée.** Comme dans Kademlia, un nœud ancien et toujours actif n'est pas évincé au profit d'un nouveau, mais seulement jusqu'à un plafond de l'ordre de 7 jours (IV.9). Les tables se renouvellent ainsi, ce qui réduit les traces qu'elles conservent. À l'échéance, l'entrée est remplacée par un candidat du cache de remplacement **tiré au hasard**, et non par le plus récent, qu'un attaquant peut fournir en nombre. Le plafond demeure long : l'ancienneté freine également l'entourage d'une cible.
+- **Lookups sur q chemins disjoints** (S/Kademlia). Un nœud n'est interrogé que par un seul chemin ; le résultat est exact dès lors qu'un des q chemins ne contient aucun nœud malveillant. Tous les chemins aboutissant aux voisins de la cible, la protection d'une cible repose sur le coût de son entourage (I.3.g).
+- **Bootstrap.** Le bootstrap est personnel et de confiance (V.4) : un bootstrap compromis éclipse ses utilisateurs, risque accepté. Le nouveau nœud reconstruit néanmoins ses buckets par ses propres lookups, ce qui dilue les nœuds Sybil que la table d'un bootstrap honnête peut contenir.
+- **Estimation de n** (II.1). L'estimation porte sur plusieurs cibles tirées au hasard, et non sur le seul voisinage du nœud. Pour la fausser, un attaquant devrait placer des nœuds autour du nœud visé **et** autour de ces cibles, chacun au prix d'une preuve de travail.
+
+Ces mesures rendent les attaques Sybil coûteuses ; elles ne les rendent pas impossibles. Le coût est chiffré en I.3.g : à n = 10⁶, placer un nœud dans une boule donnée demande ≈ 8 h de GPU ; à n = 10⁴, quelques minutes. **Un réseau DCS jeune, ou le réseau privé d'une application, est donc faiblement protégé** : c'est l'argument le plus fort en faveur d'un réseau unique partagé par les applications plutôt que d'un réseau par application.
 
 ### 4. Boîtes aux lettres
 
-Identique à DMS IV.4, à la terminologie près : boule de rayon ε_β et emboîtement des boules, serveur de compte gardien, dépôt réservé aux détenteurs de la clé de boîte, changement de clé et délai de grâce de 24 h, quotas et éviction dans la boîte la plus volumineuse, une copie par appareil, relève signée à usage unique, conservation des pré-clés et de l'identité, coût de la capture d'une boule.
+Une copie est remise directement à l'appareil visé s'il est en ligne (II.2.c). Dans le cas contraire, elle est conservée dans la boîte du compte par un **gardien** : le serveur de compte, si le compte en possède un, à défaut les β nœuds de la boule B(adresse, ε_β) (I.1). Les gardiens conservent les paquets pendant une durée au plus égale au TTL. En l'absence de serveur, la boule est le seul moyen de joindre un compte hors ligne : elle ne peut donc pas être optionnelle, contrairement au serveur.
 
-Deux points sont reformulés pour DCS.
+- **Boule de rayon ε_β.** L'expéditeur et le destinataire estiment n indépendamment, de sorte que leurs ε_β diffèrent légèrement. Leurs boules ont le même centre et sont donc emboîtées : la plus petite est contenue dans la plus grande (≈ 18 nœuds communs sur 20 pour ±10 % d'erreur sur n), et un seul nœud commun suffit. La règle « les β nœuds les plus proches » n'est pas retenue : un nœud Sybil plus proche y évincerait un nœud honnête, alors que dans une boule de rayon fixé il s'ajoute sans évincer personne. Un nœud accepte de conserver une boîte jusqu'à deux fois son propre rayon, afin de couvrir l'écart entre les estimations.
+- **Serveur de compte.** Un appareil de type serveur (V.1) est gardien de la boîte de son compte, selon les mêmes règles qu'un nœud de la boule. L'expéditeur lui confie les copies des appareils hors ligne ; il ne les dépose dans la boule que si le compte ne possède pas de serveur ou si aucun ne répond. Un appareil relève toujours ses serveurs **et** sa boule. Pour un compte dont le serveur est joignable, la boule ne conserve donc aucun paquet, et sa capture ne permet pas de supprimer ses copies. Le serveur demeure optionnel (contrainte 2) : il n'assure aucune garantie que la boule n'assure également.
+- **Dépôt réservé aux détenteurs de la clé de boîte.** Le compte possède une clé de boîte (Ed25519), distincte de ses autres clés. La clé publique figure dans sa liste des appareils signée (IV.2). La clé secrète est transmise, par les canaux chiffrés (IV.7), aux comptes que l'application autorise et aux appareils du compte lui-même. Chaque paquet déposé ou remis est signé par cette clé, avec l'empreinte du paquet et le compte visé : la signature est valable chez tous les gardiens et n'est pas réutilisable pour un autre paquet. Tous les détenteurs signent avec la même clé : le gardien constate qu'un dépôt est autorisé, **sans pouvoir en identifier l'auteur**.
+- **Changement de la clé de boîte.** La révocation d'un détenteur entraîne le changement de la clé, transmise de nouveau à tous les autres. La liste des appareils porte alors la nouvelle clé publique et, pendant 24 h, l'ancienne : un paquet en cours d'acheminement signé par l'ancienne clé reste accepté. Passé ce délai, un expéditeur refusé conserve son paquet jusqu'à la réception de la nouvelle clé, qui l'attend dans sa propre boîte. Une rotation (IV.2) change la clé sans délai de grâce, l'ancienne étant connue du détenteur de l'ancien maître. Cesser d'écrire à un compte ne change pas la clé : il peut encore déposer sans preuve de travail, mais ne peut pas relever ; seule la révocation y met fin.
+- **Dépôt d'inconnu.** Un dépôt dépourvu de signature de boîte est un dépôt d'inconnu. Il ne peut porter qu'une seule charge utile, accompagnée d'une preuve de travail nettement plus coûteuse, liée au paquet, au compte visé et à la date. Le gardien place ces dépôts dans une file distincte, de faible capacité : un inconnu qui la remplit bloque les nouveaux dépôts d'inconnu, **jamais les copies des comptes autorisés**. Le déposant joint sa propre clé de boîte afin de permettre la réponse. DCS remonte la charge utile à l'application avec le drapeau « expéditeur non autorisé » et n'en préjuge rien : c'est l'application qui décide d'y répondre, de l'ignorer, ou d'autoriser l'expéditeur. C'est le mécanisme que DMS appelle *demande de contact*, dépouillé de son sens applicatif.
+- **Conservation.** Un gardien n'accepte un dépôt que pour un compte dont l'identité est valide et dont il a vérifié W ; l'expiration de la liste des appareils n'y fait pas obstacle (IV.2). Il vérifie l'empreinte de chaque paquet, limite le nombre de paquets et de dépôts par boîte en proportion du nombre d'appareils du compte, **compté au plus 4** : la liste étant signée par le compte lui-même, y inscrire des appareils est gratuit. Une boîte ne peut donc occuper qu'une part bornée du stockage du nœud. Au plafond global, le gardien n'écarte pas le nouveau dépôt : il évince le plus ancien paquet de la boîte la plus volumineuse, et ne refuse le dépôt que si cette boîte est celle du dépôt. Un compte qui remplit sa propre boîte n'évince ainsi que ses propres paquets. Le gardien supprime tout paquet plus ancien que le TTL. Lorsqu'un nouveau nœud entre dans la boule d'une boîte qu'il conserve, il lui en transmet une copie : les boîtes suivent l'arrivée des nœuds.
+- **Une copie par appareil.** La boîte d'un compte reçoit une copie par appareil hors ligne (IV.7). Un dépôt n'indique pas l'appareil auquel il est destiné : chaque appareil relève l'ensemble, ouvre les copies scellées pour lui et n'accuse réception que de celles-ci. Une copie destinée à un autre appareil est conservée jusqu'à l'accusé de cet appareil ou jusqu'au TTL.
+- **Relève.** Seuls les appareils du compte relèvent sa boîte (II.2.d). La requête est signée par la clé d'appareil et porte la liste des appareils signée, un nonce, la date et le gardien visé : rejouée auprès d'un autre gardien ou ultérieurement, elle est refusée. L'appareil interroge tous ses gardiens, qui transmettent d'abord la liste des empreintes de leurs paquets : quelques nœuds malveillants ne suffisent pas à faire passer la boîte pour vide. Un gardien ne supprime un paquet qu'après un accusé de réception signé, et refuse ensuite de le reprendre jusqu'au TTL.
+- **Pré-clés et identité.** Les gardiens conservent également les pré-clés des appareils du compte (IV.7.g). Les nœuds de la boule conservent en outre l'identité du compte — preuve d'identité et journal de rotation le plus long dont ils aient eu connaissance — **sans limite de durée** : cette conservation permet la récupération d'un compte par ses 24 mots lorsque tous ses appareils sont perdus (IV.2).
+- **Capture.** Une boule est fixe : un attaquant peut donc viser celle d'un compte. Il doit y placer des nœuds, au prix de n/β créations de compte chacun, soit 8 h de GPU à n = 10⁶ et 5 min à n = 10⁴ (I.3.g). Il peut alors supprimer des paquets, mais ne peut ni les lire, ni en identifier l'expéditeur — **sauf en profil `raw`**, où le gardien lit la charge utile en clair (IV.7.a). La réplication sur β nœuds limite le risque de suppression ; un serveur de compte joignable le supprime pour son propriétaire.
 
-- **Dépôt d'inconnu.** DMS appelle *demande de contact* un dépôt dépourvu de signature de boîte. Le mécanisme est inchangé — une seule charge utile, preuve de travail coûteuse liée au paquet, au compte visé et à la date, file distincte de faible capacité chez le gardien — mais DCS ne lui attribue aucun sens : il remonte la charge utile à l'application avec le drapeau « expéditeur non autorisé », et l'application décide. Le déposant joint sa propre clé de boîte afin de permettre la réponse.
-- **Clé de boîte.** DCS expose deux opérations : *autoriser* un compte (lui transmettre la clé de boîte par un canal chiffré) et *révoquer* (changer la clé et la redistribuer aux autres détenteurs). Ce que DMS appelle accepter un contact ou bloquer un contact se réduit à ces deux opérations ; la notion de contact reste à l'application.
+**Ce que DCS en expose à l'application.** Deux opérations seulement : *autoriser* un compte, c'est-à-dire lui transmettre la clé de boîte par un canal chiffré, et *révoquer*, c'est-à-dire changer la clé et la redistribuer aux autres détenteurs. Ce que DMS appelle accepter ou bloquer un contact se réduit à ces deux opérations ; la notion de contact reste à l'application (contrainte 8).
 
 ```mermaid
 sequenceDiagram
@@ -360,7 +558,13 @@ sequenceDiagram
 
 Les notes posent le tunnel **en option** : *« on ajoutera en option du tunneling (Tor) »*. Un tunnel de DCS est le circuit rapide de DMS IV.5 — ℓ relais tirés au hasard, chiffrement en couches, sans délai de mélange — rendu facultatif et paramétrable par canal.
 
-- **Construction, tirage, isolation, réponses signées, politique de sortie** : identiques à DMS IV.5. Les relais sont tirés dans une réserve alimentée par les lookups vers des adresses aléatoires (II.1), jamais par une requête émise pour le tunnel lui-même ; un tunnel ne sert qu'à un usage ; toute réponse qui revient par la sortie est signée par le nœud qui a répondu ; la sortie refuse les adresses de bouclage, privées, de lien local et de multidiffusion.
+- **Construction.** L'expéditeur ouvre le tunnel de proche en proche, par un échange de clés hybride X25519 + ML-KEM-768 avec chaque relais (IV.10). Un tunnel sert quelques minutes, puis est remplacé ; il l'est immédiatement si un relais disparaît.
+- **Tirage des relais.** Un relais n'est **jamais** obtenu par une requête émise pour le tunnel : le nœud interrogé directement juste avant de recevoir le tunnel en connaîtrait l'origine, et la sortie relierait l'expéditeur à ses envois. Chaque nœud tient donc une réserve de relais, alimentée par les lookups qu'il effectue de toute façon vers des adresses tirées au hasard (II.1). Un tunnel tire ses relais au hasard dans la réserve, parmi ceux d'un tour d'estimation antérieur. Le tirage demeure uniforme ; pour le fausser, un attaquant doit placer des nœuds, donc acquitter la preuve de travail (IV.2). Il ne porte jamais sur la table de routage du nœud, biaisée vers sa propre adresse, ni sur ses propres appareils ou ceux du destinataire ; il tient compte de la disponibilité des nœuds.
+- **Isolation.** Un tunnel ne sert qu'à un usage. Le nœud maintient un tunnel pour le compte lui-même (lookup de sa boule, relève, accusés, dépôt de ses pré-clés, copies pour ses autres appareils) et **un tunnel par canal**. Une sortie n'observe jamais à la fois le compte qui relève et les comptes auxquels il écrit, ni deux correspondants du même appareil. Le coût est d'un tunnel par canal actif pendant la durée de vie d'un tunnel, au lieu d'un tunnel unique.
+- **Réponses signées.** Toute réponse qui revient par la sortie est signée par le nœud qui a répondu, avec sa clé d'appareil, sur la requête et la réponse ; l'accusé d'une remise est signé par l'appareil destinataire, celui d'un dépôt par le gardien. La sortie peut retenir une réponse, mais ne peut pas la forger. En l'absence d'accusé signé, l'expéditeur considère la copie comme non remise et la dépose (IV.4).
+- **Politique de sortie.** La sortie ne transmet qu'à une adresse publique. Elle refuse les adresses de bouclage, privées, de lien local et de multidiffusion, en IPv4 comme en IPv6 : à défaut, toute application pourrait lui faire sonder son réseau local.
+- **Paquets.** Les paquets sont chiffrés en couches et de taille fixe L, afin que la taille ne distingue ni un envoi d'un autre, ni une position dans le tunnel. Toute modification est détectée.
+- **Nœuds relais.** Tout appareil relaie par défaut ; l'application peut l'en dispenser (V.1). Il n'existe pas de liste de relais.
 - **Justification de ℓ = 3** : avec un seul relais, l'opérateur du relais connaît les deux extrémités ; avec deux, un attaquant qui tient le premier relais et un nœud de la boule du destinataire les relie avec une probabilité f et non f² ; avec trois, comme dans Tor, il faut que le premier et le dernier soient tous deux malveillants.
 - **ℓ = 0, émission directe.** L'application peut s'en passer : la latence tombe de ℓ sauts, le trafic est divisé par ℓ + 1, les relais ne sont pas sollicités. En contrepartie, les fiches étant publiques, chaque extrémité connaît l'adresse IP de l'autre et leurs FAI observent la relation. DCS impose que ce choix soit explicite et le signale à l'application dans l'état du canal, afin qu'elle puisse en informer l'utilisateur.
 - **Trafic qui n'emprunte jamais de tunnel.** L'entretien de Kademlia : entrée dans le réseau, rafraîchissement des buckets, estimation de n, constitution de la réserve de relais, transmission des boîtes entre gardiens. Ce trafic ne révèle aucune relation.
@@ -421,7 +625,14 @@ Un canal porte exactement un profil, choisi à son ouverture et jamais modifié 
 
 *Règle.* DCS marque un canal `raw` dans son état et refuse d'y transmettre une clé de boîte ou une pré-clé.
 
-**b) `asym` — asymétrique, sur le modèle de Signal.** Le profil complet de DMS, repris sans modification : PQXDH pour l'ouverture, Double Ratchet et ratchet post-quantique SPQR pour la suite, Sealed Sender pour masquer l'expéditeur, Sesame pour le multi-appareil. DCS ne définit aucune de ces constructions : il les emploie par **libsignal** (contrainte 3).
+**b) `asym` — asymétrique, sur le modèle de Signal.** DCS ne définit aucune construction de bout en bout : toutes proviennent du protocole de Signal, par sa bibliothèque **libsignal**, reprise sans modification (contrainte 3). Le tableau suivant associe chaque besoin au composant qui y répond.
+
+| Besoin | Composant de Signal |
+| --- | --- |
+| Ouvrir une session avec un appareil hors ligne | PQXDH : échange de clés hybride X25519 + ML-KEM-1024, à partir de pré-clés |
+| Chiffrer les envois d'une session | Triple Ratchet : Double Ratchet et ratchet post-quantique SPQR, en parallèle |
+| Écrire à tous les appareils d'un compte, ou à un groupe | Sesame : une session par paire d'appareils, une copie par appareil |
+| Masquer l'expéditeur et les en-têtes | Sealed Sender : chaque copie est scellée pour l'appareil destinataire |
 
 *Ce qu'« adapté à la décentralisation » recouvre.* Signal confie à son serveur central l'annuaire, le stock de pré-clés, les boîtes et le certificat d'expéditeur. DCS les remplace :
 
@@ -433,7 +644,27 @@ Un canal porte exactement un profil, choisi à son ouverture et jamais modifié 
 | Refus d'un envoi qui omet un appareil | Appareils destinataires, qui renvoient leur liste à jour |
 | Certificat d'expéditeur signé par le serveur | Émis par le compte lui-même : preuve d'identité, journal et liste signée par P |
 
-*Enveloppe scellée.* Toute copie est scellée pour la clé d'identité de l'appareil destinataire : hors de cet appareil, elle se réduit à une clé publique éphémère suivie d'un chiffré, et deux copies d'une même charge utile n'ont aucun octet commun. Les relais et les gardiens ne peuvent donc pas relier entre eux les destinataires d'un même envoi.
+*Premier échange.*
+
+```mermaid
+sequenceDiagram
+  participant A as Appareil émetteur
+  participant G as Gardiens du destinataire
+  participant B as Appareil destinataire
+  B->>G: pré-clés signées par son IK + fiche<br/>(un lot différent par gardien)
+  A->>G: demande d'une pré-clé de cet appareil (tunnel + preuve de travail)
+  G-->>A: un paquet de pré-clés, retiré du lot
+  Note over A: vérifie journal, liste, signatures<br/>PQXDH → clé de session
+  A->>B: première copie scellée, accompagnée de la clé de boîte de l'émetteur<br/>(remise par tunnel, ou dépôt si l'appareil est hors ligne)
+  Note over B: ouvre l'enveloppe, vérifie le certificat d'expéditeur<br/>dérive la même clé de session, efface les secrets à usage unique
+  Note over A,B: ensuite : Double Ratchet + SPQR
+```
+
+*Enveloppe scellée.* Toute copie, la première comprise, est scellée pour la clé d'identité de l'appareil destinataire. Hors de cet appareil, elle se réduit à une clé publique éphémère suivie d'un chiffré : elle ne révèle ni son expéditeur, ni son type, ni son canal, ni l'état du ratchet. Deux copies d'une même charge utile n'ont **aucun octet commun** : les relais et les gardiens ne peuvent pas relier entre eux les destinataires d'un même envoi.
+
+- *Certificat d'expéditeur.* L'enveloppe contient, chiffrés, les éléments d'identification de l'expéditeur : sa preuve d'identité, son journal et sa liste des appareils signée par P, où figure son IK. Le destinataire les vérifie par rapport à son épingle (IV.2). Cette chaîne de confiance est celle d'un serveur de Signal, avec pour racine la clé P de chaque compte.
+- *Reconnaissance.* Un appareil tente d'ouvrir chaque copie reçue avec sa propre IK. Une copie qui ne s'ouvre pas est destinée à un autre appareil du compte, ou invalide : il n'en accuse pas réception.
+- *Exception délibérée.* Un dépôt d'inconnu se reconnaît de l'extérieur à l'absence de signature par une clé de boîte (IV.4) ; son expéditeur demeure scellé.
 
 **c) `sym` — symétrique à clé pré-partagée.** Les deux extrémités partagent une clé fournie par l'application, établie hors de DCS : provisionnement d'usine, secret d'un déploiement, dérivation d'un mot de passe, clé scellée dans une image système. DCS chiffre chaque paquet par un AEAD sous une sous-clé dérivée par HKDF de la clé partagée et d'un compteur d'envoi, jamais réutilisée.
 
@@ -457,13 +688,53 @@ Un canal porte exactement un profil, choisi à son ouverture et jamais modifié 
 
 *Avertissement.* Ce profil est proche des *Sender Keys*, que DMS a écartées pour l'absence d'auto-réparation et le risque de vues divergentes. Il n'est justifié que là où le coût de `asym-groupe` est prohibitif et où les membres sont administrés par une même partie. Son schéma exact — dérivation par paquet, format du compteur, procédure de renouvellement — reste à arrêter (points ouverts).
 
-**f) Sessions.** Pour les profils asymétriques : une session lie deux appareils, jamais deux comptes, et son état ne quitte pas l'appareil. Deux appareils d'un même compte qui écrivent au même correspondant utilisent chacun leurs propres sessions. Une session dépourvue de ratchet post-quantique est refusée : aucun repli n'est prévu.
+**f) Sessions.** Pour les profils asymétriques : une session lie **deux appareils**, jamais deux comptes, et son état ne quitte pas l'appareil. Une clé compromise ne permet de déchiffrer ni les envois antérieurs (confidentialité persistante), ni ceux échangés après quelques allers-retours (auto-réparation) ; ces deux propriétés sont conservées face à un ordinateur quantique (IV.10). Deux appareils d'un même compte qui écrivent au même correspondant utilisent chacun leurs propres sessions : deux appareils partageant une chaîne d'envoi chiffreraient deux fois sous la même clé. Une session dépourvue de ratchet post-quantique est refusée : aucun repli n'est prévu.
 
-**g) Pré-clés.** Pour les profils asymétriques, chaque appareil publie les pré-clés de PQXDH signées par sa clé d'identité : pré-clé signée X25519, pré-clés X25519 à usage unique, pré-clés ML-KEM-1024 à usage unique, pré-clé ML-KEM-1024 de dernier recours. Elles ne figurent pas dans la fiche : chaque appareil les dépose chez les gardiens de son compte, un lot différent par gardien (IV.4). Une demande vise toujours un appareil précis, emprunte le tunnel du canal et porte une preuve de travail modérée. Le secret d'une pré-clé à usage unique est effacé dès le déchiffrement du premier envoi qui l'utilise ; un gardien qui délivre deux fois la même pré-clé à usage unique ne reçoit plus de lot.
+**g) Pré-clés.** Pour les profils asymétriques, chaque appareil publie les pré-clés de PQXDH, signées par son IK.
+
+| Pré-clé | Usage | Renouvellement |
+| --- | --- | --- |
+| Pré-clé signée (X25519) | Chaque premier échange | Hebdomadaire environ |
+| Pré-clés à usage unique (X25519) | Une par premier échange, tant que le lot en contient | Lot reconstitué lorsqu'il s'épuise |
+| Pré-clés post-quantiques à usage unique (ML-KEM-1024) | Une par premier échange, tant que le lot en contient | Lot reconstitué lorsqu'il s'épuise |
+| Pré-clé post-quantique de dernier recours (ML-KEM-1024) | Lorsque le lot post-quantique est vide | Hebdomadaire environ |
+
+- *Emplacement.* Les pré-clés ne figurent pas dans la fiche. Chaque appareil les dépose chez les gardiens de son compte (IV.4), ce qui ne requiert aucun serveur : chaque nœud de la boule reçoit un lot différent et retire la pré-clé à usage unique qu'il délivre.
+- *Demande.* Une demande vise toujours un appareil précis, emprunte le tunnel du canal (IV.5) et porte une preuve de travail modérée. Elle est adressée d'abord à l'appareil lui-même s'il est en ligne, puis au serveur de son compte, puis aux nœuds de sa boule.
+- *Vérification.* Le paquet de pré-clés se vérifie de manière autonome : il est accompagné de la preuve d'identité, du journal et de la liste des appareils (IV.2). La liste contient l'appareil et son IK ; l'IK signe les pré-clés.
+- *Secrets.* Le secret d'une pré-clé à usage unique est effacé dès le déchiffrement du premier envoi qui l'utilise. Une pré-clé utilisée plusieurs fois (signée, dernier recours) conserve la liste des premiers envois reçus, afin de rejeter les rejeux jusqu'à son remplacement.
+- *Gardien défaillant.* Un gardien qui délivre de nouveau une pré-clé à usage unique déjà utilisée ne reçoit plus de lot.
+
+**h) Multi-appareil.** Le multi-appareil repose sur Sesame, dans sa variante à une clé d'identité par appareil. Il s'applique à tous les profils, y compris symétriques, car il ne tient qu'à la règle « une copie par appareil ».
+
+- *Envoi.* L'appareil émetteur chiffre une copie pour chaque appareil du compte destinataire **et pour chacun des autres appareils de son propre compte**. La copie de ses propres envois vers ses autres appareils relève donc du cas général, non d'un mécanisme distinct.
+- *Liste périmée.* Chez Signal, le serveur refuse un envoi qui omet un appareil. Dans DCS, ce rôle revient aux appareils destinataires : celui qui reçoit une copie établie d'après une liste plus ancienne que la sienne renvoie sa liste signée. L'expéditeur la vérifie, l'épingle, envoie aux nouveaux appareils les copies qui leur manquent et cesse d'écrire aux appareils retirés.
+- *Révocation.* Un appareil retiré de la liste devient périmé chez tous ceux qui ont connaissance de la nouvelle liste : il ne reçoit plus de copie, ni de ses correspondants ni des autres appareils de son compte, et ses envois sont refusés.
+- *Historique.* Un appareil ajouté ne reçoit que ce qui est émis après son rattachement. DCS ne rejoue rien ; si l'application veut transmettre un historique, elle l'envoie elle-même comme une charge utile ordinaire.
+
+```mermaid
+flowchart LR
+  A1["Appareil émetteur"] -->|"copie, session A1-B1"| B1["Appareil 1 du destinataire"]
+  A1 -->|"copie, session A1-B2"| B2["Appareil 2 du destinataire"]
+  A1 -->|"copie, session A1-A2"| A2["Autre appareil de l'émetteur"]
+```
+
+**i) Vérification entre comptes.** L'adresse étant dérivée de P₀ et de H(R₁) (IV.2), une adresse reçue par un canal sûr suffit à vérifier le journal de rotation, donc la clé P en vigueur, donc la liste des appareils et leurs IK. À défaut, la confiance repose sur le premier échange, et DCS expose une empreinte de 60 chiffres dérivée des deux adresses, que l'application peut faire comparer. Cette empreinte ne change ni lors d'une rotation ni lors de l'ajout d'un appareil ; ces événements produisent des alertes (IV.2).
+
+**j) Limites communes aux profils asymétriques.**
+
+- L'enveloppe scellée n'est pas post-quantique : un adversaire qui enregistre le trafic et casse ultérieurement X25519 apprend qui a écrit à qui, jamais le contenu (IV.10). Cette limite est aussi celle de Signal.
+- Le nombre de paquets d'une copie reste observable, et avec lui l'ordre de grandeur de la charge utile.
+- libsignal n'est pas publiée à l'intention de tiers : son interface peut changer sans préavis. DCS en fige une version (IV.12).
 
 ### 8. Transport
 
-Identique à DMS IV.8 : lien chiffré et authentifié entre deux nœuds par une poignée de main du type de Noise ou de TLS 1.3, avec échange hybride X25519 + ML-KEM-768 ; chaque extrémité prouve par sa clé d'appareil et sa fiche qu'elle est un appareil de son compte ; cookie d'adresse source sur le modèle de WireGuard avant tout calcul coûteux ; transport interchangeable à la manière des *pluggable transports* de Tor ; ponts pour les réseaux censurés.
+L'objectif est double : qu'un FAI ne puisse rien lire entre deux nœuds, et qu'un État ne puisse pas bloquer DCS aisément.
+
+- **Lien chiffré.** Tout lien entre deux nœuds est chiffré et authentifié par une poignée de main du type de Noise ou de TLS 1.3, avec un échange de clés hybride X25519 + ML-KEM-768 (IV.10). Chaque extrémité prouve, par sa clé d'appareil et sa fiche, qu'elle est un appareil de son compte.
+- **Cookie.** Un nœud chargé répond au premier message d'une poignée de main par un cookie : un code d'authentification de l'adresse source, sous un secret renouvelé toutes les deux minutes, sans calcul coûteux ni état. L'initiateur renvoie son message accompagné du cookie, ce qui prouve qu'il reçoit à cette adresse. Le nœud n'effectue l'échange de clés et n'alloue la session qu'ensuite. Ce mécanisme est celui de WireGuard. Le nombre de poignées de main en cours est plafonné globalement, et non par adresse IP.
+- **Transport interchangeable.** La couche de transport est remplaçable, à la manière des *pluggable transports* de Tor, afin d'ajouter un camouflage (TLS imitant un navigateur, WebRTC, flux d'apparence aléatoire) là où DCS est bloqué.
+- **Ponts.** Les fiches étant publiques, un adversaire peut recenser et bloquer l'adresse IP de tous les nœuds. Dans un pays qui pratique la censure, un appareil ne se publie pas et entre par un pont : son bootstrap personnel (V.4), dont l'adresse circule entre proches et n'est jamais publiée. Le camouflage intervient en dernier (IV.11).
 
 Le lien protège **tout** le trafic entre deux nœuds, y compris celui d'un canal `raw` : un FAI ne lit jamais une charge utile. Il ne protège de rien au-delà du saut suivant.
 
@@ -496,7 +767,21 @@ Les paramètres du réseau (m, β, k, W, z) définissent le réseau : deux valeu
 
 ### 10. Résistance au quantique
 
-Identique à DMS IV.10. Hachages et clés symétriques sur 256 bits ; liens et tunnels en X25519 + ML-KEM-768 ; profils asymétriques en PQXDH avec ML-KEM-1024, Double Ratchet et SPQR ; enveloppe scellée en X25519 seul, comme chez Signal ; signatures classiques (Ed25519) conçues pour migrer, chaque clé et chaque signature portant un identifiant d'algorithme.
+Un ordinateur quantique casserait les courbes elliptiques (X25519, Ed25519) et diviserait par deux, en bits, la sécurité des hachages et des clés symétriques. Le risque immédiat est l'enregistrement du trafic actuel en vue d'un déchiffrement futur : il menace la confidentialité. Les signatures ne doivent résister que pendant leur durée d'usage. DCS associe donc dès l'origine un algorithme classique et un algorithme post-quantique pour tout ce qui protège la confidentialité, conformément aux recommandations de l'ANSSI.
+
+| Usage | Choix | Justification |
+| --- | --- | --- |
+| Hachages : identifiants (III.4) | 256 bits | 128 bits de sécurité subsistent face au quantique |
+| Chiffrement symétrique | Clés de 256 bits | 128 bits de sécurité subsistent face au quantique |
+| Liens (IV.8) et tunnels (IV.5) | X25519 + ML-KEM-768 | Un observateur qui enregistre le trafic n'accède jamais aux paquets |
+| Profils `asym` et `asym-groupe` (IV.7) | PQXDH avec ML-KEM-1024, Double Ratchet et SPQR | Le contenu et l'auto-réparation résistent au quantique |
+| Profils `sym` et `sym-groupe` (IV.7) | Clé de 256 bits fournie par l'application | Résistants **si et seulement si** la clé a été établie hors bande (voir ci-dessous) |
+| Enveloppe scellée (IV.7) | X25519 seul, comme chez Signal | Seule l'identité de l'expéditeur est exposée à un déchiffrement futur, jamais le contenu |
+| Signatures : fiches, relèves (Ed25519), pré-clés (IK) | Classiques, conçues pour migrer | Aucun risque rétroactif ; une signature post-quantique accroîtrait la fiche de plusieurs Ko |
+
+La fiche ne porte aucune clé post-quantique : les clés ML-KEM figurent dans les pré-clés (IV.7.g), séparément. Afin que les signatures puissent migrer sans rupture du réseau, chaque clé et chaque signature porte un identifiant d'algorithme. La migration s'appuie sur le journal de rotation (IV.2) : l'engagement H(R) est un hachage et résiste donc au quantique, et une rotation peut introduire une clé ML-DSA sans changer l'adresse. Chaque nœud décide ensuite de refuser ou non les signatures classiques ; un compte migré dont la boule accepte encore les signatures classiques reste exposé à des relèves falsifiées.
+
+**Vulnérabilités résiduelles.** Lorsqu'un ordinateur quantique cassera les signatures classiques, un attaquant pourra usurper un compte auprès de qui ne le connaît pas encore (fausse fiche, fausses pré-clés), et relever ou vider sa boîte. S'il a enregistré des enveloppes scellées, il en identifiera les expéditeurs. Le contenu, le trafic enregistré et les sessions déjà établies demeurent protégés. Avant 2035, échéance prévue par le NIST pour le retrait de ces algorithmes, les signatures devront migrer vers ML-DSA ou Falcon, en mode hybride avec Ed25519.
 
 Un point est propre à DCS : **un profil `sym` ou `sym-groupe` n'est post-quantique que si la clé fournie par l'application fait 256 bits et a été établie hors bande**. Si elle est transportée par un canal `asym`, elle hérite des garanties de ce canal ; si elle est dérivée d'un mot de passe, elle n'offre que l'entropie de ce mot de passe. DCS refuse une clé de moins de 256 bits et le documente, mais ne peut rien sur la manière dont elle a été produite.
 
@@ -599,7 +884,9 @@ Les usages suivants orientent les choix de la section IV sans être développés
 | 7 | Préambule | Portage de DMS sur DCS : migration, ou coexistence des deux bases ? Et quelles sections du manifeste de DMS disparaissent au profit de celui-ci. |
 | 8 | V.4 | Bootstrap fourni par l'éditeur d'une application : à cadrer, pour ne pas recréer un serveur central de fait. |
 | 9 | IV.4, I.3 | Réglage des quotas et confirmation des valeurs de IV.9 par simulation, comme dans DMS. |
-| 10 | — | Licence. DMS est sous AGPL-3.0, notamment parce que libsignal l'est. Une bibliothèque sous AGPL impose cette licence à toute application qui s'y lie : c'est une décision lourde pour DCS, qui s'adresse à des développeurs tiers. À trancher avant la première publication. |
+| 10 | I.3.h, V | **Nœud léger.** Une application légère paie 25 Mo par jour d'entretien de table de routage pour 48 Ko de trafic utile. Faut-il un mode qui ne tienne pas de table complète et s'en remette au serveur de compte ou au bootstrap pour résoudre les adresses ? Un tel nœud ne relaie plus, ne garde plus de boîte et dépend d'un tiers : c'est une entorse à la contrainte 2, à cadrer. |
+| 11 | IV.3 | **Un réseau ou plusieurs ?** Un réseau par application est faiblement protégé tant qu'il est petit : à n = 10⁴, capturer une boule coûte quelques minutes de GPU (I.3.g). Un réseau unique partagé par toutes les applications est plus sûr et plus économique, mais relie leurs usages aux yeux des observateurs. Lié au point 6. |
+| 12 | — | Licence. DMS est sous AGPL-3.0, notamment parce que libsignal l'est. Une bibliothèque sous AGPL impose cette licence à toute application qui s'y lie : c'est une décision lourde pour DCS, qui s'adresse à des développeurs tiers. À trancher avant la première publication. |
 
 ## Pistes écartées
 

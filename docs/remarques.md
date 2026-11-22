@@ -86,9 +86,17 @@ doivent être validées ou corrigées.
    (8). Elles ne figurent pas dans les notes, mais tout le reste en découle :
    c'est la contrainte 8 qui sort les leurres de DCS et qui laisse les
    contacts et les groupes à l'application.
-3. **La théorie de DMS n'est pas recopiée.** Les sections IV.2, IV.3, IV.8,
-   IV.10 et IV.12 renvoient au manifeste de DMS plutôt que de le reproduire.
-   Si DCS doit être lisible seul, il faudra les écrire en entier.
+3. **La théorie de DMS est écrite en entier dans DCS.** Une première version
+   renvoyait au manifeste de DMS pour I.3, IV.2, IV.3, IV.4, IV.5, IV.8 et
+   IV.10. Ces sections sont désormais explicites : le manifeste se lit seul.
+   Conséquence à tenir : **la théorie est maintenant écrite à deux endroits**.
+   Tant que le point ouvert n° 7 n'est pas tranché (portage de DMS, ou
+   coexistence), toute correction d'un de ces mécanismes doit être reportée
+   dans les deux documents. L'expansion a fait apparaître quatre points que
+   le renvoi masquait : l'exposition d'un canal `raw` à la capture d'une
+   boule (IV.4), l'absence de protection des canaux symétriques par la
+   rotation (IV.2), la faiblesse d'un réseau jeune (IV.3) et le coût
+   disproportionné d'une application légère (I.3.h).
 4. **Le mot *canal*** a été introduit pour désigner la relation d'échange qui
    porte un profil et une option de tunnel. Les notes n'en ont pas ; il faut
    bien un nom, et *session* était pris par le chiffrement de bout en bout.
@@ -123,9 +131,10 @@ doivent être validées ou corrigées.
 
 ## 4. Ce qui manque encore
 
-1. **Les estimations de coût propres à DCS.** La section I.3 renvoie à DMS et
-   ne donne que deux ordres de grandeur. Il faudrait la chiffrer pour les
-   profils symétriques et pour ℓ = 0, qui n'existent pas dans DMS.
+1. **Les estimations de I.3 n'ont jamais été simulées**, ni dans DMS ni ici.
+   Elles sont données comme ordres de grandeur et doivent être confirmées ;
+   le réglage de W et la mesure de g sur GPU en particulier. Le second profil
+   de charge (objet connecté) est une extrapolation, pas une mesure.
 2. **Le contrat de l'interface** (noms, types, signatures, événements,
    erreurs). La section V dit ce que DCS offre, pas sous quelle forme. Ce
    document ne pourra être écrit qu'une fois tranché le point ouvert n° 5 :
@@ -135,6 +144,9 @@ doivent être validées ou corrigées.
    révocation.
 4. **Un document de sécurité détaillé**, équivalent de `docs/securite.md` dans
    DMS : constructions exactes, formats, bornes, limites connues.
-5. **Une réponse au point ouvert n° 7** : DMS migre-t-il sur DCS, ou les deux
+5. **Un chiffrage du profil `sym`** : il n'apparaît dans I.3 que par le
+   second profil de charge. Les économies qu'il promet — pas de pré-clés, pas
+   d'état de session, pas d'aller-retour à l'ouverture — ne sont pas chiffrées.
+6. **Une réponse au point ouvert n° 7** : DMS migre-t-il sur DCS, ou les deux
    bases coexistent-elles ? Tant que ce n'est pas tranché, la frontière décrite
    dans [correspondance-dms.md](correspondance-dms.md) reste théorique.
