@@ -3,9 +3,9 @@
 | | |
 | --- | --- |
 | Statut | Version de travail |
-| Date | 22 novembre 2026 |
+| Date | 23 novembre 2026 |
 | Objet | Transcription des notes de conception, décisions prises pour passer des notes au manifeste, et questions à trancher. |
-| Documents liés | [../MANIFEST.md](../MANIFEST.md), [correspondance-dms.md](correspondance-dms.md) |
+| Documents liés | [../MANIFEST.md](../MANIFEST.md) |
 
 ## 1. Transcription des notes
 
@@ -53,6 +53,11 @@ sont signalés ; les ratures sont omises.
 Mots incertains à la lecture : « du raw » (II, premier tiret) ; « expose des
 pré-clés » (III). Le reste est lisible.
 
+**Écart assumé avec les notes.** Les deux profils symétriques de la liste
+ci-dessus ont été écartés après rédaction (section 3, décision 7). Le
+manifeste ne retient donc que trois profils : `raw`, `asym`, `asym-groupe`.
+Le raisonnement est conservé dans les *pistes écartées* du manifeste.
+
 ## 2. Où chaque point des notes a été porté
 
 | Notes | Manifeste |
@@ -61,10 +66,10 @@ pré-clés » (III). Le reste est lisible.
 | II] m = 256 | III.4, IV.9 |
 | II] Kademlia privé de son aspect table de hachage | I.1, et *Pistes écartées* |
 | II] boule pour les appareils hors ligne | I.1, IV.4 |
-| II] cinq niveaux de sécurité | **IV.7**, la section propre à DCS |
+| II] niveaux de sécurité | IV.7, réduit à trois profils |
 | II] tunneling en option | IV.5 |
 | III] distance circulaire, boule, ε_β | I.1 |
-| III] la boule expose les pré-clés | IV.4, IV.7.g |
+| III] la boule expose les pré-clés | IV.4, IV.7.e |
 | IV] compte = adresse publique + adresses d'appareils | III.1 |
 | IV] deux types d'appareils | V.1 |
 
@@ -74,79 +79,61 @@ Les notes sont une esquisse de quatre points ; le manifeste en fait une
 spécification. Les décisions suivantes ont été prises en cours de rédaction et
 doivent être validées ou corrigées.
 
-1. **Numérotation alignée sur DMS.** Les sections I à IV de DCS portent les
-   mêmes numéros que celles de DMS (structure du réseau, algorithmique,
-   structures, sécurité), de sorte qu'une citation « IV.4 » désigne la même
-   chose dans les deux documents. Seule la section V diffère : *Interface du
-   développeur* au lieu de *Fonctionnalités*. La numérotation des notes
-   (I à IV) n'a donc pas été conservée telle quelle ; la table de la section 2
-   ci-dessus donne la correspondance.
-2. **Deux contraintes de conception ajoutées** aux six de DMS : *DCS ne décide
-   pas à la place de l'application* (7) et *DCS ne transporte que des octets*
-   (8). Elles ne figurent pas dans les notes, mais tout le reste en découle :
-   c'est la contrainte 8 qui sort les leurres de DCS et qui laisse les
-   contacts et les groupes à l'application.
-3. **La théorie de DMS est écrite en entier dans DCS.** Une première version
-   renvoyait au manifeste de DMS pour I.3, IV.2, IV.3, IV.4, IV.5, IV.8 et
-   IV.10. Ces sections sont désormais explicites : le manifeste se lit seul.
-   Conséquence à tenir : **la théorie est maintenant écrite à deux endroits**.
-   Tant que le point ouvert n° 7 n'est pas tranché (portage de DMS, ou
-   coexistence), toute correction d'un de ces mécanismes doit être reportée
-   dans les deux documents. L'expansion a fait apparaître quatre points que
-   le renvoi masquait : l'exposition d'un canal `raw` à la capture d'une
-   boule (IV.4), l'absence de protection des canaux symétriques par la
-   rotation (IV.2), la faiblesse d'un réseau jeune (IV.3) et le coût
-   disproportionné d'une application légère (I.3.h).
-4. **Le mot *canal*** a été introduit pour désigner la relation d'échange qui
+1. **Structure en cinq sections** : structure du réseau (I), algorithmique
+   (II), structures informatiques (III), sécurité (IV), interface du
+   développeur (V). La numérotation des notes (I à IV) n'est pas conservée
+   telle quelle ; la table de la section 2 ci-dessus donne la correspondance.
+2. **Huit contraintes de conception**, dont deux portent toute la
+   spécification : *DCS ne décide pas à la place de l'application* (7) et
+   *DCS ne transporte que des octets* (8). Elles ne figurent pas dans les
+   notes, mais tout le reste en découle : c'est la contrainte 8 qui laisse
+   les contacts, les groupes et les parades contre un observateur global à
+   l'application.
+3. **Le mot *canal*** a été introduit pour désigner la relation d'échange qui
    porte un profil et une option de tunnel. Les notes n'en ont pas ; il faut
    bien un nom, et *session* était pris par le chiffrement de bout en bout.
-5. **Défaut sûr.** Un canal ouvert sans choix explicite est `asym` avec un
-   tunnel à trois relais. Les notes disent « en option » pour le tunnel, ce qui
-   laisse entendre un défaut inverse : **c'est le point ouvert n° 3 du
+4. **Défaut sûr.** Un canal ouvert sans choix explicite est `asym` avec un
+   tunnel à trois relais. Les notes disent « en option » pour le tunnel, ce
+   qui laisse entendre un défaut inverse : **c'est le point ouvert n° 1 du
    manifeste**, et c'est une décision importante, pas un détail de réglage.
-6. **Profil fixé par canal, et non négocié.** Un attaquant qui pourrait forcer
-   une négociation choisirait le profil le plus faible. Conséquence : changer
-   de profil, c'est ouvrir un autre canal. La granularité — par canal ou par
-   envoi — est le point ouvert n° 4.
-7. **`sym-groupe` est le profil le moins assuré.** Les notes le posent « sur le
-   modèle de Sesame », ce qui a été lu ainsi : clé de groupe partagée, mais
-   diffusion une copie par appareil, faute de multidiffusion. Deux remarques en
-   découlent, écrites dans IV.7.e : il faut une **signature d'auteur** par
-   paquet, sans quoi tout membre peut écrire au nom d'un autre ; et les copies
-   d'un même envoi **partagent leur chiffré**, ce qui révèle aux gardiens et
-   aux relais que leurs destinataires appartiennent au même groupe — propriété
-   que `asym-groupe` ne perd pas. Ce profil est proche des *Sender Keys*, que
-   DMS a explicitement écartées. Son utilité doit être établie avant son
-   écriture (points ouverts 1 et 2).
-8. **`raw` n'est pas « sans sécurité ».** Il conserve le lien chiffré (IV.8) et
-   la signature d'appareil ; ce qu'il perd est la protection face à la sortie
-   du tunnel et aux gardiens. Il a été présenté comme l'échappatoire assumée
-   des notes, dont le premier usage légitime est l'application qui apporte son
-   propre chiffrement de bout en bout.
-9. **Le vocabulaire de DMS a été conservé** partout où il s'applique, pour que
-   les deux documents se lisent ensemble. Deux changements : *circuit* devient
-   *tunnel*, parce que les notes disent « tunneling » ; *demande de contact*
-   devient *dépôt d'inconnu*, parce que « contact » est une notion applicative
-   que DCS n'a pas.
+5. **Profil fixé par canal, et non négocié.** Un attaquant qui pourrait
+   forcer une négociation choisirait le profil le plus faible. Conséquence :
+   changer de profil, c'est ouvrir un autre canal. La granularité — par canal
+   ou par envoi — est le point ouvert n° 2.
+6. **`raw` n'est pas « sans sécurité ».** Il conserve le lien chiffré (IV.8)
+   et la signature d'appareil ; ce qu'il perd est la protection face à la
+   sortie du tunnel et aux gardiens. Il est l'échappatoire assumée des notes,
+   dont le premier usage légitime est l'application qui apporte son propre
+   chiffrement de bout en bout.
+7. **Les profils symétriques sont écartés.** Une première version les
+   spécifiait, d'après les notes. Le dépliage a fait ressortir quatre
+   objections : pas de confidentialité persistante ni d'auto-réparation ; une
+   révocation qui impose un renouvellement de clé hors bande que DCS ne peut
+   ni déclencher ni vérifier ; pour un groupe, la nécessité d'une signature
+   d'auteur par paquet, puisque tous les membres chiffrent sous la même clé ;
+   et surtout, des copies d'un même envoi qui **partagent leur chiffré**, de
+   sorte qu'un gardien qui en voit deux apprend que leurs destinataires
+   appartiennent au même groupe — ce que l'enveloppe scellée de `asym` ne
+   révèle jamais. Le schéma était en outre proche des *Sender Keys*, elles
+   aussi écartées. Une application qui dispose réellement d'une clé
+   pré-partagée emploie `raw` et chiffre elle-même : c'est le cas d'usage de
+   `raw`. Le raisonnement complet figure dans les *pistes écartées* du
+   manifeste.
 
 ## 4. Ce qui manque encore
 
-1. **Les estimations de I.3 n'ont jamais été simulées**, ni dans DMS ni ici.
-   Elles sont données comme ordres de grandeur et doivent être confirmées ;
-   le réglage de W et la mesure de g sur GPU en particulier. Le second profil
-   de charge (objet connecté) est une extrapolation, pas une mesure.
+1. **Les estimations de I.3 n'ont jamais été simulées.** Elles sont données
+   comme ordres de grandeur et doivent être confirmées ; le réglage de W et la
+   mesure de g sur GPU en particulier. Le second profil de charge (objet
+   connecté) est une extrapolation, pas une mesure.
 2. **Le contrat de l'interface** (noms, types, signatures, événements,
    erreurs). La section V dit ce que DCS offre, pas sous quelle forme. Ce
-   document ne pourra être écrit qu'une fois tranché le point ouvert n° 5 :
+   document ne pourra être écrit qu'une fois tranché le point ouvert n° 3 :
    bibliothèque liée, ou démon local.
-3. **Le schéma exact des profils symétriques** : dérivation par paquet, format
-   et resynchronisation du compteur, taille du nonce, renouvellement et
-   révocation.
-4. **Un document de sécurité détaillé**, équivalent de `docs/securite.md` dans
-   DMS : constructions exactes, formats, bornes, limites connues.
-5. **Un chiffrage du profil `sym`** : il n'apparaît dans I.3 que par le
-   second profil de charge. Les économies qu'il promet — pas de pré-clés, pas
-   d'état de session, pas d'aller-retour à l'ouverture — ne sont pas chiffrées.
-6. **Une réponse au point ouvert n° 7** : DMS migre-t-il sur DCS, ou les deux
-   bases coexistent-elles ? Tant que ce n'est pas tranché, la frontière décrite
-   dans [correspondance-dms.md](correspondance-dms.md) reste théorique.
+3. **Un document de sécurité détaillé** : constructions exactes, formats,
+   bornes, limites connues, questions ouvertes. Le manifeste dit quoi et
+   pourquoi, jamais comment.
+4. **La gestion de la liste des membres d'un canal de groupe** (point ouvert
+   n° 5), seul endroit où la frontière entre DCS et l'application reste floue :
+   DCS doit tenir la liste, parce que le chiffrement en dépend, sans
+   interpréter pour autant l'état applicatif du groupe.
