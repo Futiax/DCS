@@ -1,80 +1,81 @@
 # DCS
 
-**Decentralized Communication System** : une interface d'échange de paquets
-entre comptes, sécurisée, décentralisée, et **sans que l'expéditeur ait à
-connaître l'adresse IP du destinataire**. Une adresse de compte suffit.
+**Decentralized Communication System.**
 
-DCS n'est pas une application : c'est la couche sur laquelle une application
-se construit. Une messagerie en est le premier usage, mais non le seul :
-synchronisation entre les appareils d'un même utilisateur, flotte d'objets
-connectés, échange entre services sans adresse publique stable.
+Écrire à quelqu'un sur Internet suppose aujourd'hui de savoir où il se
+trouve, ou de confier cette question à un serveur qui le sait pour nous. DCS
+supprime les deux termes de l'alternative : une application qui s'appuie
+dessus connaît l'adresse d'un compte, et rien d'autre. Pas d'adresse IP, pas
+de serveur central, et aucun besoin de savoir si le destinataire est allumé.
 
-- **Pas de serveur central.** Chaque appareil est un nœud d'un réseau pair à
-  pair bâti sur une version allégée de Kademlia, réduite à sa fonction
-  d'annuaire. L'entrée dans le réseau passe par un serveur *bootstrap* tenu
-  localement.
-- **Adressage par compte.** L'application ne manipule jamais d'adresse IP.
-  DCS résout une adresse de compte en appareils joignables, et se charge du
-  reste.
-- **Trois profils de sécurité, au choix de l'application** : `raw`, `asym`
-  (protocole de Signal, adapté à la décentralisation) et `asym-groupe`.
-  Chaque canal sait énoncer ce qu'il protège et ce qu'il ne protège pas.
-- **Tunnel optionnel.** Les paquets peuvent emprunter un tunnel de ℓ relais
-  tirés au hasard, sur le principe des circuits de Tor. Activé par défaut à
-  trois relais ; l'application peut y renoncer, explicitement.
-- **Un compte, plusieurs appareils.** Chaque appareil reçoit sa propre copie
-  de chaque envoi. Le compte se récupère à l'aide de 24 mots conservés hors
-  ligne.
-- **Envoi à un appareil hors ligne, sans serveur.** Une copie destinée à un
-  appareil éteint est conservée par les nœuds du réseau proches de l'adresse
-  du compte (sa *boule*), ou par son serveur de compte s'il en a un.
+Ce que DCS fait tient en une phrase : l'échange de paquets entre comptes,
+chiffré, décentralisé, adressé par identité plutôt que par localisation.
 
-La spécification est dans [MANIFEST.md](MANIFEST.md) : elle indique quoi et
-pourquoi, et définit le vocabulaire.
+Ce que DCS ne fait pas mérite d'être dit avec autant de netteté. Il ignore ce
+qu'il transporte. Il n'a pas de notion de message, de conversation,
+d'historique ni de contact. Il déplace des suites d'octets et rend la main.
+Une messagerie se construit au-dessus, et c'est le premier usage visé ; mais
+la synchronisation entre les appareils d'une même personne, une flotte
+d'objets connectés, ou deux services qui s'échangent des états sans adresse
+publique stable sont des usages aussi légitimes.
 
-## État du projet
+## Comment cela fonctionne
 
-**Documentation théorique seule.** Aucune ligne de code n'est écrite. Le
-manifeste décrit la cible.
+Chaque appareil est un nœud d'un réseau pair à pair bâti sur **Kademlia**,
+réduit à sa seule fonction d'annuaire : savoir quels nœuds sont proches d'une
+clé. Tout ce qui relève du stockage clé-valeur est retiré. On entre dans le
+réseau par un serveur *bootstrap* qu'on administre ou qu'administre un
+proche ; il n'existe pas de liste publique.
 
-| Domaine | Cible | État |
-| --- | --- | --- |
-| Noyau Kademlia allégé : routage, lookups, estimation de n, boules | [MANIFEST](MANIFEST.md) I à III | spécifié |
-| Identités : adresse à preuve de travail, journal de rotation, 24 mots | IV.2 | spécifié |
-| Boîtes aux lettres, gardiens, relève, clé de boîte | IV.4 | spécifié |
-| Tunnels optionnels, liens chiffrés | IV.5, IV.8 | spécifiés |
-| Profils `raw`, `asym`, `asym-groupe` | IV.7 | spécifiés ; `asym` repose sur libsignal, repris sans modification |
-| Interface du développeur | V | esquissée ; le contrat exact relèvera d'un document distinct |
+Une **adresse de compte** coûte une preuve de travail d'environ une minute, et
+ne se choisit pas : on découvre sa position après avoir payé. Elle se certifie
+elle-même, de sorte qu'une adresse reçue par un canal sûr suffit à vérifier
+toutes les clés qu'on vous présentera ensuite — il n'y a aucune autorité de
+certification dans le système. Un compte se récupère à l'aide de vingt-quatre
+mots conservés hors ligne, même si tous ses appareils ont disparu.
 
-Douze décisions non tranchées sont réunies dans les *points ouverts* du
+Un compte peut avoir **plusieurs appareils**, qui reçoivent chacun leur propre
+copie de tout : il n'y a pas d'appareil principal. Quand l'un d'eux est
+éteint, ce qui lui est destiné attend chez des **gardiens** — les quelques
+dizaines de nœuds dont l'identifiant est proche de l'adresse du compte, ou son
+serveur s'il en possède un. Aucun serveur n'est nécessaire à quoi que ce soit.
+
+L'application choisit enfin, canal par canal, **ce qui la protège** : `raw`
+quand elle apporte son propre chiffrement ou que la donnée est publique,
+`asym` et `asym-groupe` pour le protocole de Signal adapté à la
+décentralisation. Et elle choisit si les paquets traversent un **tunnel** de
+trois relais tirés au hasard, sur le principe des circuits de Tor — activé par
+défaut, désactivable explicitement. Chaque canal sait dire à tout moment ce
+qu'il protège et ce qu'il ne protège pas.
+
+Le détail est dans [MANIFEST.md](MANIFEST.md), qui dit ce que fait le système
+et pourquoi chaque décision a été prise.
+
+## Où en est le projet
+
+**Documentation seule.** Aucune ligne de code n'est écrite. Le manifeste
+décrit la cible, pas un état des lieux.
+
+Douze décisions ne sont pas prises ; elles sont rassemblées à la fin du
 manifeste et commentées dans [docs/remarques.md](docs/remarques.md). Quatre
-conditionnent le reste : la forme de l'interface (bibliothèque ou démon
-local), le défaut de ℓ, le sort d'une application légère face au coût d'un
-nœud complet, et la licence.
+commandent les autres : la forme de l'interface — bibliothèque liée ou démon
+local —, la valeur par défaut du nombre de relais, le sort d'une application
+légère qui paierait le prix d'un nœud complet, et la licence.
 
-Rien de tout ceci n'a été audité par un tiers. DCS ne doit pas être utilisé
-pour des échanges sensibles.
-
-## Documentation
-
-| Document | Contenu |
-| --- | --- |
-| [MANIFEST.md](MANIFEST.md) | La spécification : objet, contraintes, vocabulaire, structure du réseau (I), algorithmes (II), structures (III), sécurité et profils (IV), interface du développeur (V), points ouverts et pistes écartées. |
-| [docs/remarques.md](docs/remarques.md) | Transcription des notes de conception, décisions prises lors de la rédaction, et ce qui manque encore. |
+Rien de tout ceci n'a été audité. DCS ne doit pas servir à des échanges
+sensibles.
 
 ## Conventions
 
-- Les commentaires, la documentation, les messages d'erreur et les noms de
-  tests sont en français ; les identifiants du code sont en anglais.
-- En français, le terme employé est « serveur », jamais « server ».
-- La documentation décrit la cible, jamais l'état du code.
-- Les numéros de section du manifeste (« IV.4 ») sont stables : une section
-  peut être réécrite, elle n'est jamais renumérotée.
-- Les horodatages sont en millisecondes Unix.
+La documentation, les commentaires, les messages d'erreur et les noms de
+tests sont en français ; les identifiants du code sont en anglais. On écrit
+« serveur », jamais « server ». La documentation décrit la cible et jamais
+l'état du code. Les numéros de section du manifeste sont stables : une section
+peut être réécrite, elle ne change pas de numéro. Les horodatages sont en
+millisecondes Unix.
 
 ## Licence
 
-Non tranchée — c'est le point ouvert n° 12 du manifeste. libsignal est sous
-AGPL-3.0, et une bibliothèque sous AGPL impose cette licence à toute
-application qui s'y lie, ce qui est une décision lourde pour un composant
-destiné à des développeurs tiers.
+Non tranchée : c'est le douzième point ouvert. libsignal est sous AGPL-3.0, et
+une bibliothèque sous AGPL impose cette licence à toute application qui s'y
+lie — ce qui est lourd pour un composant destiné à des développeurs tiers.
