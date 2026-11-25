@@ -2,6 +2,7 @@
 
 pub mod id;
 pub mod message;
+pub mod node;
 pub mod params;
 pub mod sim;
 pub mod table;

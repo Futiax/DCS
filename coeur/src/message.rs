@@ -6,7 +6,7 @@ use crate::id::NodeId;
 pub use crate::table::Contact;
 
 pub const MAX_DATAGRAM: usize = 1400;
-const MAX_NODES: usize = 255;
+pub const MAX_NODES: usize = 255;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub enum Body {

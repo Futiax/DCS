@@ -65,7 +65,7 @@ impl RoutingTable {
     /// Les `n` contacts les plus proches de `target` au sens XOR, triés.
     pub fn closest(&self, target: &NodeId, n: usize) -> Vec<Contact> {
         let mut all: Vec<Contact> = self.buckets.iter().flatten().cloned().collect();
-        all.sort_by_key(|c| c.id.xor(target));
+        all.sort_by_cached_key(|c| c.id.xor(target));
         all.truncate(n);
         all
     }
