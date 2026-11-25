@@ -2,3 +2,4 @@
 
 pub mod id;
 pub mod params;
+pub mod table;
