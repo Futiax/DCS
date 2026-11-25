@@ -1,5 +1,6 @@
 //! Le cœur de DCS : réseau Kademlia réduit à son annuaire (MANIFEST.md, I à III).
 
+pub mod estimate;
 pub mod id;
 pub mod message;
 pub mod node;

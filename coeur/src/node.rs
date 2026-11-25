@@ -11,6 +11,7 @@ use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
 use rand::SeedableRng;
 
+use crate::estimate::estimate_n;
 use crate::id::NodeId;
 use crate::message::{Body, Contact, Message, MAX_DATAGRAM, MAX_NODES};
 use crate::params::Params;
@@ -150,6 +151,24 @@ impl<T: Transport> Node<T> {
 
     pub(crate) fn random_id(&self) -> NodeId {
         NodeId::random(&mut *self.rng.lock().unwrap())
+    }
+
+    /// Estimer n (II.1) : sa propre adresse plus `targets − 1` cibles aléatoires ;
+    /// autour de chacune, les k plus proches donnent c_i et d_i.
+    pub async fn estimate(&self, targets: usize) -> Option<f64> {
+        // shortcut: les k plus proches au sens XOR, que le lookup trouve sûrement, et non au sens cyclique :
+        // la boule XOR de rayon d compte d + 1 identifiants, soit la mesure d'une boule cyclique de rayon d/2.
+        // Prendre les voisins cycliques parmi les nœuds vus sous-estime n de moitié ; la phase 3 (boules)
+        // cherchera des deux côtés de la cible.
+        let mut samples = Vec::new();
+        for i in 0..targets.max(1) {
+            let target = if i == 0 { self.id } else { self.random_id() };
+            let closest = self.lookup(&target).await;
+            if let Some(far) = closest.last() {
+                samples.push((closest.len(), far.id.xor(&target).to_fraction() / 2.0));
+            }
+        }
+        estimate_n(&samples)
     }
 
     /// Réponse à JOIN : pour chaque bucket du demandeur, jusqu'à k contacts tirés de la table,

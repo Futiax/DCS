@@ -5,7 +5,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use dcs_coeur::id::NodeId;
+use dcs_coeur::estimate::ball_radius;
+use dcs_coeur::id::{in_ball, NodeId};
 use dcs_coeur::message::{Body, Contact, Message};
 use dcs_coeur::node::Node;
 use dcs_coeur::params::Params;
@@ -183,3 +184,28 @@ async fn join_fails_when_bootstrap_is_down() {
     assert!(start.elapsed() < 2 * Params::default().request_timeout + Duration::ZERO);
 }
 
+
+#[tokio::test]
+async fn estimate_in_simulated_network() {
+    let n = 2000;
+    let (_net, nodes) = sim_network(n, Params::default(), 4).await;
+    let mut rng = StdRng::seed_from_u64(40);
+    for _ in 0..5 {
+        let node = &nodes[rng.gen_range(0..n)];
+        let est = node.estimate(8).await.unwrap();
+        assert!((0.65..=1.35).contains(&(est / n as f64)), "n̂ = {est:.0} pour n = {n}");
+    }
+}
+
+#[tokio::test]
+async fn radius_gives_about_beta_nodes() {
+    let (_net, nodes) = sim_network(2000, Params::default(), 4).await;
+    let params = Params::default();
+    let radius = ball_radius(params.beta, nodes[1].estimate(8).await.unwrap());
+    let mut rng = StdRng::seed_from_u64(41);
+    for _ in 0..10 {
+        let target = NodeId::random(&mut rng);
+        let inside = nodes.iter().filter(|n| in_ball(&target, &radius, &n.id)).count();
+        assert!((params.beta / 2..=2 * params.beta).contains(&inside), "{inside} nœuds dans la boule");
+    }
+}
