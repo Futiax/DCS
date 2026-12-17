@@ -32,14 +32,14 @@ impl RoutingTable {
     }
 
     pub fn insert(&mut self, c: Contact) -> Insert {
-        let Some(i) = self.me.bucket_index(&c.id) else { return Insert::Refreshed };
+        let Some(i) = self.me.bucket_index(&c.id) else { return Insert::Refreshed }; //check id != self id
         let bucket = &mut self.buckets[i];
-        if let Some(pos) = bucket.iter().position(|x| x.id == c.id) {
+        if let Some(pos) = bucket.iter().position(|x| x.id == c.id) { //cas c est deja dans le bucket
             bucket.remove(pos);
             bucket.push(c);
             return Insert::Refreshed;
         }
-        if bucket.len() >= self.k {
+        if bucket.len() >= self.k { //check le plus vieux bucket ( a vérifier qu'il est bien ping)
             return Insert::Full { oldest: bucket[0].clone() };
         }
         bucket.push(c);
@@ -62,7 +62,7 @@ impl RoutingTable {
         self.me.bucket_index(id).is_some_and(|i| self.buckets[i].iter().any(|c| c.id == *id))
     }
 
-    /// Les `n` contacts les plus proches de `target` au sens XOR, triés.
+    /// Les `n` contacts les plus proches de `target` au sens XOR, triés. Complexité ?
     pub fn closest(&self, target: &NodeId, n: usize) -> Vec<Contact> {
         let mut all: Vec<Contact> = self.buckets.iter().flatten().cloned().collect();
         all.sort_by_cached_key(|c| c.id.xor(target));

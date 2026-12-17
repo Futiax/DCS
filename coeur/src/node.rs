@@ -36,7 +36,8 @@ pub struct Lookup {
     pub seen: Vec<Contact>,
 }
 
-type Pending<'a> = Pin<Box<dyn Future<Output = (Contact, Result<Message, TransportError>)> + Send + 'a>>;
+type Pending<'a> =
+    Pin<Box<dyn Future<Output = (Contact, Result<Message, TransportError>)> + Send + 'a>>;
 
 impl<T: Transport> Node<T> {
     pub fn new(id: NodeId, params: Params, transport: T) -> Arc<Node<T>> {
@@ -52,7 +53,10 @@ impl<T: Transport> Node<T> {
     }
 
     pub fn contact(&self) -> Contact {
-        Contact { id: self.id, addr: self.transport.local_addr() }
+        Contact {
+            id: self.id,
+            addr: self.transport.local_addr(),
+        }
     }
 
     /// Insertion directe, sans ping ; bucket plein : le contact est oublié.
@@ -63,11 +67,15 @@ impl<T: Transport> Node<T> {
     /// Un contact qui vient de se manifester. Bucket plein : on pingue la tête ;
     /// vivante, elle reste et le nouveau est oublié ; muette, elle est remplacée (I.1).
     fn observe(&self, c: Contact) {
-        let Insert::Full { oldest } = self.table.lock().unwrap().insert(c.clone()) else { return };
+        let Insert::Full { oldest } = self.table.lock().unwrap().insert(c.clone()) else {
+            return;
+        };
         if !self.pinging.lock().unwrap().insert(oldest.id) {
             return;
         }
-        let Some(node) = self.me.upgrade() else { return };
+        let Some(node) = self.me.upgrade() else {
+            return;
+        };
         tokio::spawn(async move {
             let alive = matches!(node.transport.request(oldest.addr, Body::Ping).await,
                 Ok(m) if m.sender == oldest.id);
@@ -100,9 +108,18 @@ impl<T: Transport> Node<T> {
         let mut in_flight: Vec<Pending<'_>> = Vec::new();
         loop {
             while in_flight.len() < alpha {
-                let Some(c) = cands.iter().take(k).find(|c| !queried.contains(&c.id)).cloned() else { break };
+                let Some(c) = cands
+                    .iter()
+                    .take(k)
+                    .find(|c| !queried.contains(&c.id))
+                    .cloned()
+                else {
+                    break;
+                };
                 queried.insert(c.id);
-                let reply = self.transport.request(c.addr, Body::FindNode { target: *target });
+                let reply = self
+                    .transport
+                    .request(c.addr, Body::FindNode { target: *target });
                 in_flight.push(Box::pin(async move { (c, reply.await) }));
             }
             if in_flight.is_empty() {
@@ -110,7 +127,11 @@ impl<T: Transport> Node<T> {
             }
             let (c, res) = next_ready(&mut in_flight).await;
             match res {
-                Ok(Message { sender, body: Body::Nodes(list), .. }) if sender == c.id => {
+                Ok(Message {
+                    sender,
+                    body: Body::Nodes(list),
+                    ..
+                }) if sender == c.id => {
                     self.observe(c.clone());
                     seen.push(c);
                     cands.extend(list.into_iter().filter(|n| known.insert(n.id)));
@@ -124,14 +145,22 @@ impl<T: Transport> Node<T> {
         }
         // Les k premiers ont tous été interrogés, et les muets retirés : ils ont tous répondu.
         cands.truncate(k);
-        Lookup { closest: cands, seen }
+        Lookup {
+            closest: cands,
+            seen,
+        }
     }
 
     /// Entrer par un bootstrap, puis reconstruire ses buckets soi-même (II.2.b).
     pub async fn join(&self, bootstrap: SocketAddr) -> Result<(), TransportError> {
         let reply = self.transport.request(bootstrap, Body::Join).await?;
-        let Body::Nodes(list) = reply.body else { return Err(TransportError::Unreachable) };
-        self.add_contact(Contact { id: reply.sender, addr: bootstrap });
+        let Body::Nodes(list) = reply.body else {
+            return Err(TransportError::Unreachable);
+        };
+        self.add_contact(Contact {
+            id: reply.sender,
+            addr: bootstrap,
+        });
         for c in list {
             self.add_contact(c);
         }
@@ -224,18 +253,24 @@ async fn next_ready<F: Future + Unpin>(in_flight: &mut Vec<F>) -> F::Output {
 
 impl<T: Transport> Handler for Node<T> {
     fn handle(&self, from: SocketAddr, msg: Message) -> Option<Message> {
-        let sender = Contact { id: msg.sender, addr: SocketAddr::new(from.ip(), msg.listen_port) };
+        let sender = Contact {
+            id: msg.sender,
+            addr: SocketAddr::new(from.ip(), msg.listen_port),
+        };
         let body = match msg.body {
             Body::Ping => Body::Pong,
-            Body::FindNode { target } => Body::Nodes(self.table.lock().unwrap().closest(&target, self.params.k)),
+            Body::FindNode { target } => {
+                Body::Nodes(self.table.lock().unwrap().closest(&target, self.params.k))
+            }
             Body::Join => Body::Nodes(self.join_reply(&msg.sender)),
             Body::Pong | Body::Nodes(_) => return None,
         };
-        if matches!(msg.body, Body::Join) {
-            self.add_contact(sender); // sans ping : un bootstrap n'émet rien pour répondre à JOIN
-        } else {
-            self.observe(sender);
-        }
-        Some(Message { request_id: msg.request_id, sender: self.id, listen_port: self.transport.local_addr().port(), body })
+        self.observe(sender);
+        Some(Message {
+            request_id: msg.request_id,
+            sender: self.id,
+            listen_port: self.transport.local_addr().port(),
+            body,
+        })
     }
 }
